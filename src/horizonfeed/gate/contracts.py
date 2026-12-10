@@ -29,6 +29,7 @@ ENDPOINTS = {
     ("POST", "/scan"): "scan",
     ("POST", "/training/stage"): "stage",
     ("POST", "/training/reserve"): "reserve",
+    ("POST", "/training/approve"): "approve",
     ("POST", "/training/start"): "start",
     ("POST", "/training/status"): "status",
     ("POST", "/training/budget"): "budget",

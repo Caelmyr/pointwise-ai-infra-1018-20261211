@@ -6,24 +6,55 @@ from ..cohorts.service import (
     lag_table,
     observations,
 )
-from .contracts import Example, Mix, TrainBatch
+from .contracts import Example, Mix, TrainBatch, Undecided
+
+
+def evidence_verdicts(cohort):
+    """Split cohort members into evidence-backed examples and open prefixes.
+
+    A binary result is emitted only when observation already proves it:
+
+    * a visible terminal attached to the exact attempt decides the label,
+      including a terminal whose event equals ``start + horizon`` (on time);
+    * without a terminal, the same shard and producer epoch must have sealed
+      the inclusive event-time prefix through ``start + horizon`` before the
+      missing terminal can be read as a negative (0);
+    * every other attempt stays undecided, carrying the current collection
+      water level and the exact range still missing evidence.
+    """
+    examples = []
+    undecided = []
+    for member in cohort.members:
+        record = member.attempt
+        identity = record.origin.key()
+        terminal = member.end
+        if terminal is not None:
+            on_time = terminal.code == "ok" and terminal.event <= member.target
+            examples.append(
+                Example(identity, record.family, record.units, int(on_time))
+            )
+            continue
+        watermark = member.sealed_through
+        if watermark is not None and watermark >= member.target:
+            examples.append(Example(identity, record.family, record.units, 0))
+            continue
+        undecided.append(
+            Undecided(
+                identity,
+                record.family,
+                record.units,
+                member.target,
+                watermark,
+                None if watermark is None else watermark + 1,
+                member.target,
+            )
+        )
+    return tuple(examples), tuple(undecided)
 
 
 def terminal_labels(cohort):
-    examples = []
-    for member in cohort.members:
-        record = member.attempt
-        finished_in_time = (
-            member.end is not None
-            and member.end.code == "ok"
-            and member.end.event <= member.target
-        )
-        examples.append(
-            Example(
-                record.origin.key(), record.family, record.units, int(finished_in_time)
-            )
-        )
-    return tuple(examples)
+    examples, _ = evidence_verdicts(cohort)
+    return examples
 
 
 def distribution(examples):
@@ -40,10 +71,16 @@ def distribution(examples):
 
 def inspect(spool, query):
     cohort = assemble(spool, query)
-    examples = terminal_labels(cohort)
+    examples, undecided = evidence_verdicts(cohort)
     return {
         "collection": observations(cohort),
         "labels": [row.record() for row in examples],
+        "undecided": [row.record() for row in undecided],
+        "evidence": {
+            "decided": len(examples),
+            "undecided": len(undecided),
+            "excluded_units": sum(row.units for row in undecided),
+        },
         "distribution": distribution(examples),
         "input_units": group_units(cohort),
         "catalog": describe_transit(cohort),
@@ -54,9 +91,16 @@ def inspect(spool, query):
 
 def stage(spool, batch_name, query):
     selected = assemble(spool, query)
-    report = TrainBatch(batch_name, query.record(), terminal_labels(selected))
+    examples, undecided = evidence_verdicts(selected)
+    report = TrainBatch(batch_name, query.record(), examples, undecided)
     digest = spool.document("staged", batch_name, report.record())
-    return {"batch": batch_name, "digest": digest, **distribution(report.examples)}
+    return {
+        "batch": batch_name,
+        "digest": digest,
+        "decided": len(examples),
+        "undecided": len(undecided),
+        **distribution(examples),
+    }
 
 
 def fetch(spool, batch_name, conn=None):

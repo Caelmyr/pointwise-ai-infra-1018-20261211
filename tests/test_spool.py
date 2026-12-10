@@ -10,7 +10,15 @@ class TestSpool(TraceCase):
         self.source.collect(self.messages[::-1])
         result = self.source.statistics()
         self.assertEqual(
-            result, {"start": 3, "end": 1, "seals": 3, "staged": 0, "launches": 0}
+            result,
+            {
+                "start": 3,
+                "end": 1,
+                "seals": 3,
+                "staged": 0,
+                "launches": 0,
+                "approvals": 0,
+            },
         )
 
     def test_conflict_rolls_back_other_records(self):

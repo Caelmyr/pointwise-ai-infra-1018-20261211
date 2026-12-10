@@ -6,8 +6,8 @@ from ..cohorts.service import changes
 from ..labels.service import family_examples, fetch, inspect, stage
 from ..sessions.contracts import label, select_fields, tick
 from ..sessions.service import DivergentTrace
-from ..trainer.contracts import Allocation, Launch
-from ..trainer.service import Allocated, Trainer
+from ..trainer.contracts import Allocation, Approval, Launch
+from ..trainer.service import Allocated, Trainer, Unapproved
 from ..watermarks.service import SealConflict
 from .contracts import ENDPOINTS, Reply, request_content
 
@@ -30,6 +30,7 @@ class API:
             "scan": lambda body: inspect(source, Query.read(body)),
             "stage": self.stage,
             "reserve": lambda body: self.trainer.reserve(Allocation.read(body)),
+            "approve": self.approve,
             "start": lambda body: self.trainer.launch(Launch.read(body)),
             "status": self.status,
             "batch": self.batch,
@@ -68,6 +69,15 @@ class API:
             self.source, label(body["batch"], "batch"), Query.read(body["query"])
         )
 
+    def approve(self, body):
+        select_fields(body, ("key", "batch"))
+        return self.trainer.approve(
+            Approval(
+                label(body["key"], "allocation key"),
+                label(body["batch"], "batch"),
+            )
+        )
+
     def status(self, body):
         select_fields(body, ("key",))
         return self.trainer.status(label(body["key"], "allocation key"))
@@ -95,6 +105,8 @@ class API:
             return Reply(200, self.handlers[action](request_content(body, verb)))
         except (DivergentTrace, SealConflict, Allocated) as exc:
             return Reply(409, {"error": str(exc)})
+        except Unapproved as exc:
+            return Reply(403, {"error": str(exc)})
         except LookupError as exc:
             return Reply(404, {"error": str(exc)})
         except ValueError as exc:

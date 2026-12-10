@@ -31,12 +31,30 @@ class TestGate(TraceCase):
         prepared = self.post(
             "/training/stage", {"batch": "full", "query": self.query.record()}
         )
+        grant = self.post(
+            "/training/approve",
+            {"key": self.slot.key, "batch": "full"},
+        )
         result = self.post(
             "/training/start", {"key": self.slot.key, "batch": "full", "at": 112}
         )
         self.assertEqual(prepared.code, 200)
+        self.assertEqual(grant.code, 200)
         self.assertEqual(result.code, 200)
         self.assertEqual(result.content["batch_digest"], prepared.content["digest"])
+
+    def test_unapproved_start_is_rejected_and_keeps_section_open(self):
+        self.post("/collect", self.messages)
+        self.post("/training/reserve", self.slot.record())
+        self.post(
+            "/training/stage", {"batch": "full", "query": self.query.record()}
+        )
+        result = self.post(
+            "/training/start", {"key": self.slot.key, "batch": "full", "at": 112}
+        )
+        self.assertEqual(result.code, 403)
+        status = self.post("/training/status", {"key": self.slot.key})
+        self.assertIsNone(status.content["launch"])
 
     def test_overlapping_requests_get_explicit_conflict(self):
         self.post("/collect", [self.payload()])

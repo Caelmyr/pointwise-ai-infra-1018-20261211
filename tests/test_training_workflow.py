@@ -4,8 +4,8 @@ import json
 
 from horizonfeed.cohorts.contracts import Query
 from horizonfeed.gate.service import API
-from horizonfeed.labels.service import export_batch, fetch, stage
-from horizonfeed.trainer.contracts import Launch
+from horizonfeed.labels.service import export_batch, fetch, inspect, stage
+from horizonfeed.trainer.contracts import Approval, Launch
 from horizonfeed.trainer.service import Trainer
 from trace_case import TraceCase, read, rows
 
@@ -36,6 +36,8 @@ class TestTrainingWorkflow(TraceCase):
         worker.reserve(self.slot)
         self.assertEqual(worker.allocations()[0]["state"], "open")
         stage(self.source, "test-name", self.query)
+        worker.approve(Approval("slot-early", "test-name"))
+        self.assertEqual(worker.allocations()[0]["state"], "approved")
         worker.launch(Launch("slot-early", "test-name", 112))
         status = API(self.source).handle("GET", "/training/allocations").content
         self.assertEqual(status["allocations"][0]["state"], "claimed")
@@ -46,6 +48,7 @@ class TestTrainingWorkflow(TraceCase):
         worker = Trainer(self.source)
         worker.reserve(self.slot)
         batch = stage(self.source, "training", self.query)
+        worker.approve(Approval("slot-early", "training"))
         worker.launch(Launch("slot-early", "training", 112))
         result = self.send(
             "/training/example", {"key": "slot-early", "trace": "a", "attempt": 1}

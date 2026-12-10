@@ -10,7 +10,7 @@ from .cohorts.service import changes
 from .labels.service import compare, export_batch, fetch, inspect, stage
 from .sessions.service import json_lines
 from .spool.service import Spool
-from .trainer.contracts import Allocation, Launch
+from .trainer.contracts import Allocation, Approval, Launch
 from .trainer.service import Trainer
 
 
@@ -28,6 +28,9 @@ def parser():
     register = page.add_parser("stage")
     register.add_argument("name")
     register.add_argument("query")
+    grant = page.add_parser("approve")
+    grant.add_argument("allocation")
+    grant.add_argument("batch")
     run = page.add_parser("start")
     run.add_argument("allocation")
     run.add_argument("batch")
@@ -65,11 +68,13 @@ def demo(files):
         query = Query.read(load(root / "early.json"))
         trainer.reserve(Allocation.read(load(root / "night-slot.json")))
         frozen = stage(spool, "batch-a", query)
+        grant = trainer.approve(Approval("slot-early", "batch-a"))
         started = trainer.launch(Launch("slot-early", "batch-a", 112))
         return {
             "collected": collect,
             "preview": inspect(spool, query),
             "batch": frozen,
+            "approval": grant,
             "launched": started,
         }
 
@@ -95,6 +100,8 @@ def execute(args):
         return stage(spool, args.name, Query.read(load(args.query)))
     if args.action == "reserve":
         return trainer.reserve(Allocation.read(load(args.allocation)))
+    if args.action == "approve":
+        return trainer.approve(Approval(args.allocation, args.batch))
     if args.action == "start":
         return trainer.launch(Launch(args.allocation, args.batch, args.at))
     if args.action == "list-slots":

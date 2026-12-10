@@ -101,6 +101,9 @@ class Spool:
             counts["launches"] = conn.execute(
                 "SELECT COUNT(*) FROM launches"
             ).fetchone()[0]
+            counts["approvals"] = conn.execute(
+                "SELECT COUNT(*) FROM approvals"
+            ).fetchone()[0]
             return counts
 
     def document(self, kind, key, value=None, conn=None):

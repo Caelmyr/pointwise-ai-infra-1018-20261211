@@ -57,18 +57,51 @@ class Launch:
 
 
 @dataclass(frozen=True)
+class Approval:
+    key: str
+    batch: str
+
+    def __post_init__(self):
+        label(self.key, "compute allocation")
+        label(self.batch, "training batch")
+
+    @classmethod
+    def read(cls, data):
+        return cls(**select_fields(data, ("key", "batch")))
+
+
+@dataclass(frozen=True)
+class ApprovalReceipt:
+    key: str
+    batch: str
+    batch_digest: str
+
+    def record(self):
+        return {
+            "allocation": self.key,
+            "batch": self.batch,
+            "batch_digest": self.batch_digest,
+        }
+
+
+@dataclass(frozen=True)
 class Receipt:
     key: str
     started: int
     batch: str
     batch_digest: str
     examples: tuple
+    unit_time: int
     training_ends: int
     allocation_ends: int
 
     @property
     def verify_ticks(self):
         return self.allocation_ends - self.training_ends
+
+    @property
+    def verify_examples(self):
+        return self.verify_ticks // self.unit_time
 
     def record(self):
         return {
@@ -77,7 +110,10 @@ class Receipt:
             "batch": self.batch,
             "batch_digest": self.batch_digest,
             "examples": [row.record() for row in self.examples],
+            "example_count": len(self.examples),
+            "unit_time": self.unit_time,
             "training_ends": self.training_ends,
             "allocation_ends": self.allocation_ends,
             "verify_ticks": self.verify_ticks,
+            "verify_examples": self.verify_examples,
         }
