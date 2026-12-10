@@ -1,0 +1,7 @@
+{
+  "cohort": "night",
+  "begin": 100,
+  "until": 101,
+  "horizon": 10,
+  "cutoff": 118
+}

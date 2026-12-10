@@ -1,0 +1,7 @@
+{"type": "start", "item": {"trace": "a", "shard": "w", "epoch": "now", "attempt": 1, "start": 100, "receipt": 101, "family": "chat", "units": 2}}
+{"type": "start", "item": {"trace": "b", "shard": "w", "epoch": "now", "attempt": 1, "start": 100, "receipt": 101, "family": "chat", "units": 2}}
+{"type": "start", "item": {"trace": "c", "shard": "e", "epoch": "now", "attempt": 1, "start": 100, "receipt": 101, "family": "chat", "units": 2}}
+{"type": "end", "item": {"trace": "a", "shard": "w", "epoch": "now", "attempt": 1, "event": 104, "receipt": 105, "code": "ok"}}
+{"type": "seal", "item": {"shard": "w", "epoch": "now", "covered": 110, "receipt": 111, "sequence": 1}}
+{"type": "seal", "item": {"shard": "e", "epoch": "old", "covered": 110, "receipt": 111, "sequence": 1}}
+{"type": "seal", "item": {"shard": "e", "epoch": "now", "covered": 106, "receipt": 111, "sequence": 1}}
